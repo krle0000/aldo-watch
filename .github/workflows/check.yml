@@ -1,0 +1,33 @@
+name: aldo-check
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_mail:
+        description: "Pošalji testni mail"
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: aldo-check
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Provjera
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          TEST_MAIL: ${{ inputs.test_mail && '1' || '0' }}
+        run: python3 check.py
+      - name: Spremi stanje
+        run: |
+          date -u +%Y-%m-%d > last_run.txt
+          git config user.name "aldo-bot"; git config user.email "actions@users.noreply.github.com"
+          git add state.json last_run.txt
+          # commit samo ako se stanje promijenilo ili jednom dnevno (da GitHub ne ugasi raspored)
+          git diff --cached --quiet || git commit -m "stanje $(date -u +%F)" && git push || true
